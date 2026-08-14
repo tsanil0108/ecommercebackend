@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: ecommerce-layered-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ecommerce}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:Anil108}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway schema banayega, Hibernate sirf verify karega
+    open-in-view: false
+    show-sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+
+jwt:
+  secret: ${JWT_SECRET:change-this-to-a-long-random-secret-min-32-chars}
+  expiration-ms: 86400000
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
