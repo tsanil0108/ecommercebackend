@@ -6,12 +6,14 @@ import com.ecommerce.dto.response.CartResponse;
 import com.ecommerce.entity.Cart;
 import com.ecommerce.entity.CartItem;
 import com.ecommerce.entity.ProductVariant;
+import com.ecommerce.entity.User;
 import com.ecommerce.exception.InsufficientStockException;
 import com.ecommerce.exception.ResourceAccessDeniedException;
 import com.ecommerce.mapper.CartMapper;
 import com.ecommerce.repository.CartItemRepository;
 import com.ecommerce.repository.CartRepository;
 import com.ecommerce.repository.ProductVariantRepository;
+import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.CartService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ public class CartServiceImpl implements CartService {
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
     private final ProductVariantRepository productVariantRepository;
+    private final UserRepository userRepository;
 
     @Override
     public CartResponse getCart(Long userId) {
@@ -112,6 +115,10 @@ public class CartServiceImpl implements CartService {
 
     private Cart getOrCreateCart(Long userId) {
         return cartRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Cart not found for user: " + userId));
+                .orElseGet(() -> {
+                    User user = userRepository.findById(userId)
+                            .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                    return cartRepository.save(Cart.builder().user(user).build());
+                });
     }
 }

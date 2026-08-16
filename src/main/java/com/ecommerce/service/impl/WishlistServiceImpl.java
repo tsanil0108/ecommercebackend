@@ -6,6 +6,7 @@ import com.ecommerce.entity.Wishlist;
 import com.ecommerce.entity.WishlistItem;
 import com.ecommerce.mapper.ProductMapper;
 import com.ecommerce.repository.ProductRepository;
+import com.ecommerce.repository.UserRepository;
 import com.ecommerce.repository.WishlistItemRepository;
 import com.ecommerce.repository.WishlistRepository;
 import com.ecommerce.service.WishlistService;
@@ -23,6 +24,7 @@ public class WishlistServiceImpl implements WishlistService {
     private final WishlistRepository wishlistRepository;
     private final WishlistItemRepository wishlistItemRepository;
     private final ProductRepository productRepository;
+    private final UserRepository userRepository;
 
     @Override
     public List<ProductResponse> getWishlist(Long userId) {
@@ -58,7 +60,12 @@ public class WishlistServiceImpl implements WishlistService {
 
     private Wishlist getOrCreateWishlist(Long userId) {
         return wishlistRepository.findByUserId(userId)
-                .orElseGet(() -> wishlistRepository.save(
-                        Wishlist.builder().user(com.ecommerce.entity.User.builder().id(userId).build()).build()));
+                .orElseGet(() -> {
+                    if (!userRepository.existsById(userId)) {
+                        throw new IllegalArgumentException("User not found: " + userId);
+                    }
+                    return wishlistRepository.save(
+                            Wishlist.builder().user(userRepository.getReferenceById(userId)).build());
+                });
     }
 }

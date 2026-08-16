@@ -63,4 +63,12 @@ public class GlobalExceptionHandler {
         body.put("message", message);
         return ResponseEntity.status(status).body(body);
     }
+
+    @ExceptionHandler(FileStorageException.class)
+    public ResponseEntity<?> handle(FileStorageException ex) { return error(HttpStatus.BAD_REQUEST, ex.getMessage()); }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<?> handle(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Uploaded file(s) exceed the maximum allowed size");
+    }
 }

@@ -22,11 +22,16 @@ public class InventoryServiceImpl implements InventoryService {
     public void reserveStock(Long variantId, int quantity) {
         Inventory inventory = inventoryRepository.findByVariantId(variantId)
                 .orElseThrow(() -> new IllegalArgumentException("Inventory not found for variant: " + variantId));
-        if (inventory.getAvailableQuantity() < quantity) {
+        ProductVariant variant = productVariantRepository.findById(variantId)
+                .orElseThrow(() -> new IllegalArgumentException("Variant not found: " + variantId));
+
+        if (inventory.getAvailableQuantity() < quantity || variant.getStockQuantity() < quantity) {
             throw new InsufficientStockException("Insufficient stock for selected size");
         }
+
         inventory.setAvailableQuantity(inventory.getAvailableQuantity() - quantity);
         inventory.setReservedQuantity(inventory.getReservedQuantity() + quantity);
+        variant.setStockQuantity(variant.getStockQuantity() - quantity);
     }
 
     @Override
@@ -34,8 +39,12 @@ public class InventoryServiceImpl implements InventoryService {
     public void releaseStock(Long variantId, int quantity) {
         Inventory inventory = inventoryRepository.findByVariantId(variantId)
                 .orElseThrow(() -> new IllegalArgumentException("Inventory not found for variant: " + variantId));
+        ProductVariant variant = productVariantRepository.findById(variantId)
+                .orElseThrow(() -> new IllegalArgumentException("Variant not found: " + variantId));
+
         inventory.setReservedQuantity(Math.max(0, inventory.getReservedQuantity() - quantity));
         inventory.setAvailableQuantity(inventory.getAvailableQuantity() + quantity);
+        variant.setStockQuantity(variant.getStockQuantity() + quantity);
     }
 
     @Override
@@ -44,13 +53,6 @@ public class InventoryServiceImpl implements InventoryService {
         Inventory inventory = inventoryRepository.findByVariantId(variantId)
                 .orElseThrow(() -> new IllegalArgumentException("Inventory not found for variant: " + variantId));
         inventory.setReservedQuantity(Math.max(0, inventory.getReservedQuantity() - quantity));
-
-        ProductVariant variant = productVariantRepository.findById(variantId)
-                .orElseThrow(() -> new IllegalArgumentException("Variant not found: " + variantId));
-        if (variant.getStockQuantity() < quantity) {
-            throw new InsufficientStockException("Insufficient stock for SKU: " + variant.getSku());
-        }
-        variant.setStockQuantity(variant.getStockQuantity() - quantity);
     }
 
     @Override

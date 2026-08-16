@@ -12,7 +12,11 @@ public interface ProductService {
     Page<ProductResponse> searchProducts(Long categoryId, BigDecimal minPrice, BigDecimal maxPrice,
                                          String keyword, Pageable pageable);
     ProductDetailResponse getProductBySlug(String slug);
+    ProductDetailResponse getProductById(Long id);
     ProductDetailResponse createProduct(ProductRequest request);
     ProductDetailResponse updateProduct(Long id, ProductRequest request);
     void archiveProduct(Long id);
+
+    Page<ProductResponse> adminSearchProducts(String keyword, Long categoryId,
+                                              com.ecommerce.enums.ProductStatus status, Pageable pageable);
 }

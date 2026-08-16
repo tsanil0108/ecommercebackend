@@ -30,6 +30,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductVariantRepository productVariantRepository;
     private final ProductImageRepository productImageRepository;
     private final ReviewRepository reviewRepository;
+    private final InventoryRepository inventoryRepository;
 
     @Override
     public Page<ProductResponse> searchProducts(Long categoryId, BigDecimal minPrice, BigDecimal maxPrice,
@@ -47,6 +48,23 @@ public class ProductServiceImpl implements ProductService {
         long reviewCount = product.getId() != null ? reviewRepository.findByProductIdAndApprovedTrue(
                 product.getId(), org.springframework.data.domain.Pageable.unpaged()).getTotalElements() : 0;
         return ProductMapper.toDetailResponse(product, avgRating, reviewCount);
+    }
+
+    @Override
+    public ProductDetailResponse getProductById(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found: " + id));
+        Double avgRating = reviewRepository.findAverageRatingByProductId(product.getId());
+        long reviewCount = reviewRepository.findByProductIdAndApprovedTrue(
+                product.getId(), org.springframework.data.domain.Pageable.unpaged()).getTotalElements();
+        return ProductMapper.toDetailResponse(product, avgRating, reviewCount);
+    }
+
+    @Override
+    public Page<ProductResponse> adminSearchProducts(String keyword, Long categoryId,
+                                                     ProductStatus status, Pageable pageable) {
+        Page<Product> products = productRepository.adminSearchProducts(status, categoryId, keyword, pageable);
+        return products.map(p -> ProductMapper.toResponse(p, reviewRepository.findAverageRatingByProductId(p.getId())));
     }
 
     @Override
@@ -118,11 +136,20 @@ public class ProductServiceImpl implements ProductService {
                 if (vr.getId() != null) {
                     ProductVariant existing = productVariantRepository.findById(vr.getId())
                             .orElseThrow(() -> new IllegalArgumentException("Variant not found: " + vr.getId()));
+
+                    int oldStock = existing.getStockQuantity() != null ? existing.getStockQuantity() : 0;
+                    int newStock = vr.getStockQuantity() != null ? vr.getStockQuantity() : 0;
+                    int delta = newStock - oldStock;
+                    if (delta != 0) {
+                        inventoryRepository.findByVariantId(existing.getId()).ifPresent(inv ->
+                                inv.setAvailableQuantity(Math.max(0, inv.getAvailableQuantity() + delta)));
+                    }
+
                     existing.setSize(vr.getSize());
                     existing.setColor(vr.getColor());
                     existing.setMrp(vr.getMrp());
                     existing.setSellingPrice(vr.getSellingPrice());
-                    existing.setStockQuantity(vr.getStockQuantity());
+                    existing.setStockQuantity(newStock);
                     existing.setBarcode(vr.getBarcode());
                     existing.setWeight(vr.getWeight());
                     existing.setActive(vr.isActive());
@@ -154,6 +181,7 @@ public class ProductServiceImpl implements ProductService {
         if (productVariantRepository.existsBySku(vr.getSku())) {
             throw new IllegalArgumentException("SKU already exists: " + vr.getSku());
         }
+        int initialStock = vr.getStockQuantity() != null ? vr.getStockQuantity() : 0;
         ProductVariant variant = ProductVariant.builder()
                 .product(product)
                 .sku(vr.getSku())
@@ -161,12 +189,18 @@ public class ProductServiceImpl implements ProductService {
                 .color(vr.getColor())
                 .mrp(vr.getMrp())
                 .sellingPrice(vr.getSellingPrice())
-                .stockQuantity(vr.getStockQuantity() != null ? vr.getStockQuantity() : 0)
+                .stockQuantity(initialStock)
                 .barcode(vr.getBarcode())
                 .weight(vr.getWeight())
                 .active(vr.isActive())
                 .build();
-        productVariantRepository.save(variant);
+        variant = productVariantRepository.save(variant);
+
+        inventoryRepository.save(Inventory.builder()
+                .variant(variant)
+                .availableQuantity(initialStock)
+                .reservedQuantity(0)
+                .build());
     }
 
     private void saveImages(Product product, List<String> imageUrls) {

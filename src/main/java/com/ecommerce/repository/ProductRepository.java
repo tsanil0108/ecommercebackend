@@ -39,4 +39,19 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             Pageable pageable);
 
     long countByStatus(ProductStatus status);
+
+    @Query("""
+        SELECT DISTINCT p FROM Product p
+        WHERE (:status IS NULL OR p.status = :status)
+          AND (:categoryId IS NULL OR p.category.id = :categoryId)
+          AND (:keyword IS NULL
+               OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR EXISTS (SELECT 1 FROM ProductVariant v WHERE v.product = p
+                          AND LOWER(v.sku) LIKE LOWER(CONCAT('%', :keyword, '%'))))
+        """)
+    Page<Product> adminSearchProducts(
+            @Param("status") ProductStatus status,
+            @Param("categoryId") Long categoryId,
+            @Param("keyword") String keyword,
+            Pageable pageable);
 }
