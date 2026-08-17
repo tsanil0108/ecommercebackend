@@ -14,9 +14,22 @@ public class WebConfig implements WebMvcConfigurer {
     private String uploadDir;
 
     @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize().toString();
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("file:" + uploadPath + "/");
+    public void addResourceHandlers(
+            ResourceHandlerRegistry registry
+    ) {
+
+        String uploadPath =
+                Paths.get(uploadDir)
+                        .toAbsolutePath()
+                        .normalize()
+                        .toString();
+
+        registry
+                .addResourceHandler("/uploads/**")
+                .addResourceLocations(
+                        "file:" +
+                                uploadPath +
+                                "/"
+                );
     }
 }

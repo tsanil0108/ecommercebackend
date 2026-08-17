@@ -15,57 +15,177 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
+
 
 @Service
 @RequiredArgsConstructor
 public class WishlistServiceImpl implements WishlistService {
 
     private final WishlistRepository wishlistRepository;
+
     private final WishlistItemRepository wishlistItemRepository;
+
     private final ProductRepository productRepository;
+
     private final UserRepository userRepository;
 
+
+    // =====================================================
+    // GET WISHLIST
+    // =====================================================
+
     @Override
+    @Transactional(readOnly = true)
     public List<ProductResponse> getWishlist(Long userId) {
-        Wishlist wishlist = getOrCreateWishlist(userId);
-        return wishlistItemRepository.findByWishlistId(wishlist.getId()).stream()
-                .map(WishlistItem::getProduct)
-                .map(p -> ProductMapper.toResponse(p))
-                .collect(Collectors.toList());
+
+        Wishlist wishlist =
+                getOrCreateWishlist(userId);
+
+
+        List<WishlistItem> items =
+                wishlistItemRepository.findByWishlistId(
+                        wishlist.getId()
+                );
+
+
+        return items
+                .stream()
+
+                .map(
+                        WishlistItem::getProduct
+                )
+
+                .map(
+                        ProductMapper::toResponse
+                )
+
+                .toList();
     }
+
+
+    // =====================================================
+    // ADD TO WISHLIST
+    // =====================================================
 
     @Override
     @Transactional
-    public void addToWishlist(Long userId, Long productId) {
-        Wishlist wishlist = getOrCreateWishlist(userId);
-        boolean exists = wishlistItemRepository.findByWishlistIdAndProductId(wishlist.getId(), productId).isPresent();
-        if (exists) return;
+    public void addToWishlist(
+            Long userId,
+            Long productId
+    ) {
 
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        Wishlist wishlist =
+                getOrCreateWishlist(userId);
 
-        wishlistItemRepository.save(WishlistItem.builder()
-                .wishlist(wishlist)
-                .product(product)
-                .build());
+
+        boolean exists =
+                wishlistItemRepository
+                        .findByWishlistIdAndProductId(
+                                wishlist.getId(),
+                                productId
+                        )
+                        .isPresent();
+
+
+        if (exists) {
+            return;
+        }
+
+
+        Product product =
+                productRepository
+                        .findById(productId)
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Product not found: "
+                                                        + productId
+                                        )
+                        );
+
+
+        WishlistItem item =
+                WishlistItem
+                        .builder()
+
+                        .wishlist(
+                                wishlist
+                        )
+
+                        .product(
+                                product
+                        )
+
+                        .build();
+
+
+        wishlistItemRepository.save(
+                item
+        );
     }
+
+
+    // =====================================================
+    // REMOVE FROM WISHLIST
+    // =====================================================
 
     @Override
     @Transactional
-    public void removeFromWishlist(Long userId, Long productId) {
-        Wishlist wishlist = getOrCreateWishlist(userId);
-        wishlistItemRepository.deleteByWishlistIdAndProductId(wishlist.getId(), productId);
+    public void removeFromWishlist(
+            Long userId,
+            Long productId
+    ) {
+
+        Wishlist wishlist =
+                getOrCreateWishlist(userId);
+
+
+        wishlistItemRepository
+                .deleteByWishlistIdAndProductId(
+                        wishlist.getId(),
+                        productId
+                );
     }
 
-    private Wishlist getOrCreateWishlist(Long userId) {
-        return wishlistRepository.findByUserId(userId)
-                .orElseGet(() -> {
-                    if (!userRepository.existsById(userId)) {
-                        throw new IllegalArgumentException("User not found: " + userId);
-                    }
-                    return wishlistRepository.save(
-                            Wishlist.builder().user(userRepository.getReferenceById(userId)).build());
-                });
+
+    // =====================================================
+    // GET OR CREATE WISHLIST
+    // =====================================================
+
+    private Wishlist getOrCreateWishlist(
+            Long userId
+    ) {
+
+        return wishlistRepository
+                .findByUserId(userId)
+                .orElseGet(
+                        () -> {
+
+                            if (
+                                    !userRepository
+                                            .existsById(userId)
+                            ) {
+                                throw new IllegalArgumentException(
+                                        "User not found: "
+                                                + userId
+                                );
+                            }
+
+
+                            return wishlistRepository.save(
+                                    Wishlist
+                                            .builder()
+
+                                            .user(
+                                                    userRepository
+                                                            .getReferenceById(
+                                                                    userId
+                                                            )
+                                            )
+
+                                            .build()
+                            );
+                        }
+                );
     }
 }
